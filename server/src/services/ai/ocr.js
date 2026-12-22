@@ -1,0 +1,53 @@
+import { config } from '../../config.js';
+import { explainAiError, isMock, llm, parseJsonLoose } from './client.js';
+import { unprocessable } from '../../utils/errors.js';
+const SYSTEM_PROMPT = `You are reading a photo of a handwritten Pakistani shopkeeper's ledger (khata). Handwriting may mix Urdu script, Roman Urdu and English, even on one line. Common words: "udhaar"/"udhar" = credit given to a customer; "wapas"/"jama"/"paid" = payment received. Amounts may be written "500", "5 sau", "Rs 500". Extract EVERY transaction line. For each one output: - customer_name: the person's name (transliterate Urdu script to Roman letters) - amount: a number in rupees (give your best single guess if a digit is smudged) - type: "credit" if the shopkeeper gave goods/money on credit, "payment" if the customer paid back - item: what was bought, or null Output ONLY a JSON array, no prose, no markdown. Example: [{"customer_name":"Aslam","amount":500,"type":"credit","item":"atta"},{"customer_name":"Bilal","amount":200,"type":"payment","item":null}] If nothing is readable output: []`;
+const MOCK_ROWS = [
+  { customer_name: 'Aslam', amount: 500, type: 'credit', item: 'atta' },
+  { customer_name: 'Bilal', amount: 200, type: 'payment', item: null },
+  { customer_name: 'Sara Khan', amount: 1250, type: 'credit', item: 'ghee' },
+  { customer_name: 'Aslam', amount: 300, type: 'payment', item: null },
+];
+function normalize(rows) {
+  return rows
+    .map((r) => ({
+      customer_name: typeof r.customer_name === 'string' ? r.customer_name.trim() : '',
+      amount: Number(r.amount),
+      type: r.type === 'payment' ? 'payment' : 'credit',
+      item: typeof r.item === 'string' && r.item.trim() ? r.item.trim() : null,
+    })) // One unreadable row should not sink the whole page.
+    .filter((r) => r.customer_name && Number.isFinite(r.amount) && r.amount > 0);
+}
+export async function extractFromPhoto(buffer, mimeType) {
+  if (isMock) return { transactions: MOCK_ROWS, engine: 'mock' };
+  let raw;
+  try {
+    const res = await llm.chat.completions.create({
+      model: config.ai.visionModel,
+      temperature: 0.1,
+      messages: [
+        { role: 'system', content: SYSTEM_PROMPT },
+        {
+          role: 'user',
+          content: [
+            { type: 'image_url', image_url: { url: `data:${mimeType};base64,${buffer.toString('base64')}` } },
+            { type: 'text', text: 'Extract all transactions from this ledger photo.' },
+          ],
+        },
+      ],
+    });
+    raw = res.choices[0]?.message?.content ?? '[]';
+  } catch (err) {
+    throw explainAiError(err, 'Reading the photo');
+  }
+  let rows;
+  try {
+    rows = parseJsonLoose(raw, 'array');
+  } catch {
+    throw unprocessable("Couldn't read this photo clearly. Try a brighter, flatter photo.");
+  }
+  const transactions = normalize(rows);
+  if (!transactions.length)
+    throw unprocessable('No entries found in this photo. Try a clearer photo of one page.');
+  return { transactions, engine: 'llm' };
+}
