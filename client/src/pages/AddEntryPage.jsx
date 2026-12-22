@@ -77,6 +77,7 @@ export default function AddEntryPage() {
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState(null);
   const [rows, setRows] = useState(null); // null = nothing read yet
+  const [sample, setSample] = useState(false); // true when the rows are simulated
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   useEffect(() => {
@@ -90,7 +91,8 @@ export default function AddEntryPage() {
     setError('');
     setRows(null);
     try {
-      const { transactions } = await api.aiPhoto(file);
+      const { transactions, engine } = await api.aiPhoto(file);
+      setSample(engine === 'mock');
       setRows(transactions.map(toDraft));
     } catch (err) {
       setError(err.message);
@@ -170,6 +172,9 @@ export default function AddEntryPage() {
             <div />
           </div>
         )}{' '}
+        {rows && sample && (
+          <p className="pill pill--warn">Sample entries, not from your photo. Do not save them.</p>
+        )}
         {rows && (
           <>
             {' '}
@@ -306,6 +311,9 @@ function VoiceTab({ names, onSaved }) {
       {result && (
         <div className="voice__result text-start">
           {' '}
+          {result.engine?.stt === 'mock' && (
+            <p className="pill pill--warn">Sample data, not from your voice. Do not save it.</p>
+          )}
           <p className="transcript">
             <Icon name="speaker" size={16} /> “{result.transcript}”
           </p>{' '}
