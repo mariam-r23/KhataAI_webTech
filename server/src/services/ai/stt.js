@@ -1,4 +1,4 @@
-import { isMock, tryProviders } from './client.js';
+import { isMock, simulateOrFail, tryProviders } from './client.js';
 import { unprocessable } from '../../utils/errors.js';
 const MOCK_PHRASES = [
   'Aslam ko paanch sau ka atta udhaar diya',
@@ -71,11 +71,11 @@ const mockTranscript = () => ({ text: MOCK_PHRASES[mockIdx++ % MOCK_PHRASES.leng
 /** audio buffer -> transcript string */
 export async function transcribe(buffer, mimeType) {
   if (isMock) return mockTranscript();
-  const text = await tryProviders('transcription', (p) =>
-    (p.name === 'gemini' ? transcribeWithGemini : transcribeWithQwen)(p, buffer, mimeType)
-  );
-  if (text === null) return mockTranscript(); // every provider failed
-  if (!text)
-    throw unprocessable("Couldn't hear anything. Please speak closer to the microphone and try again.");
+  const text = await tryProviders('transcription', async (p) => {
+    const heard = await (p.name === 'gemini' ? transcribeWithGemini : transcribeWithQwen)(p, buffer, mimeType);
+    if (!heard) throw unprocessable("Couldn't hear anything. Please speak closer to the microphone and try again.");
+    return heard;
+  });
+  if (text === null) return simulateOrFail('Transcription', mockTranscript); // every provider failed
   return { text, engine: 'asr' };
 }

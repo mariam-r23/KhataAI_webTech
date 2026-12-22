@@ -3,14 +3,14 @@ import { z } from 'zod';
 import { audioUpload, imageUpload } from '../middleware/upload.js';
 import { validate } from '../middleware/validate.js';
 import { badRequest, unprocessable } from '../utils/errors.js';
-import { isMock } from '../services/ai/client.js';
+import { isMock, providerNames } from '../services/ai/client.js';
 import { extractFromPhoto } from '../services/ai/ocr.js';
 import { transcribe } from '../services/ai/stt.js';
 import { parseUtterance } from '../services/ai/parser.js';
 import { synthesize } from '../services/ai/tts.js';
 import { readBack } from '../services/speechText.js';
 const router = Router();
-router.get('/status', (_req, res) => res.json({ mock: isMock })); // Photo of a handwritten khata page -> list of proposed entries (NOT saved yet; the user reviews first).
+router.get('/status', (_req, res) => res.json({ mock: isMock, providers: providerNames })); // Photo of a handwritten khata page -> list of proposed entries (NOT saved yet; the user reviews first).
 router.post('/photo', imageUpload.single('file'), async (req, res) => {
   if (!req.file) throw badRequest('Attach a photo in the "file" field.');
   const { transactions, engine } = await extractFromPhoto(req.file.buffer, req.file.mimetype);

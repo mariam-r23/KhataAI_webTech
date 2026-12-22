@@ -39,6 +39,9 @@ export const config = {
     ttsModel: process.env.QWEN_AUDIO_TTS_MODEL || 'cosyvoice-v3-plus',
     ttsVoice: process.env.QWEN_AUDIO_TTS_VOICE || 'longanyang',
     forceMock: flag(process.env.AI_MOCK), // demo mode: never call a provider
+    // When every real provider fails, return sample data (clearly marked 'mock') instead of an error.
+    // Set AI_MOCK_FALLBACK=false in real use so users never see made-up entries.
+    mockFallback: process.env.AI_MOCK_FALLBACK !== 'false',
   },
 };
 config.ai.mock = config.ai.forceMock || config.ai.providers.length === 0;
