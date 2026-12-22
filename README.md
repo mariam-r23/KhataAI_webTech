@@ -19,7 +19,7 @@ docs are kept in `docs/original-hackathon/`.
 | REST API, middleware, routing | Node.js + Express 5 | — |
 | Database | MongoDB (official driver; Atlas in production) | — |
 | Auth & security | bcrypt, JWT, Helmet, rate limiting, Zod validation | — |
-| AI module | Alibaba Qwen (vision OCR, text parsing, speech-to-text, text-to-speech) | — |
+| AI module | Alibaba Qwen (primary) with Google Gemini fallback: vision OCR, text parsing, speech-to-text; Qwen text-to-speech with browser voice fallback | — |
 
 ## Run it
 
@@ -42,7 +42,8 @@ npm run dev
 
 Open http://localhost:5173 and use **Fill in the demo account**.
 
-Real AI: put `DASHSCOPE_API_KEY` and `DASHSCOPE_BASE_URL` in `server/.env` and set `AI_MOCK=false`.
+Real AI: put `DASHSCOPE_API_KEY` + `DASHSCOPE_BASE_URL` (Qwen) and/or `GEMINI_API_KEY` (Gemini) in `server/.env` and set `AI_MOCK=false`.
+Providers are tried in that order (Qwen, then Gemini); one that fails with an auth/quota error is skipped for a few minutes. If both fail, sample data marked "mock" is shown (set `AI_MOCK_FALLBACK=false` to show an error instead). `GET /api/ai/status` lists the active providers.
 The key lives only on the server; the browser never sees it.
 
 Tests: `cd server && npm test` (14 tests, local MongoDB replica set, AI mocked).

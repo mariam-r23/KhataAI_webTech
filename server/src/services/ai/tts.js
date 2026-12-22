@@ -7,16 +7,19 @@ import { AppError, unprocessable } from '../../utils/errors.js';
   text,
   voice = config.ai.ttsVoice
 ) {
+  const qwen = config.ai.providers.find((p) => p.name === 'qwen');
+  // Only Qwen has server speech here; otherwise the browser voice is used.
+  if (!isMock && !qwen) throw new AppError(501, 'Using the browser voice.', { fallback: 'browser' });
   if (isMock)
     throw new AppError(501, 'Server-side speech is disabled in demo mode.', { fallback: 'browser' });
   const url =
-    config.ai.baseUrl.replace('/compatible-mode/v1', '').replace('https://', 'wss://') +
+    qwen.baseUrl.replace('/compatible-mode/v1', '').replace('https://', 'wss://') +
     '/api-ws/v1/inference';
   const taskId = randomUUID().replace(/-/g, '');
   const header = (action) => ({ action, task_id: taskId, streaming: 'duplex' });
   return new Promise((resolve, reject) => {
     const chunks = [];
-    const ws = new WebSocket(url, { headers: { Authorization: `bearer ${config.ai.apiKey}` } });
+    const ws = new WebSocket(url, { headers: { Authorization: `bearer ${qwen.apiKey}` } });
     const timer = setTimeout(() => {
       ws.terminate();
       reject(unprocessable('Speech synthesis timed out.'));
