@@ -1,0 +1,9 @@
+digraph G { rankdir=TB; bgcolor="white"; node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=11, color="#7a2a2e", fillcolor="#fffdf6", penwidth=1.4]; edge [fontname="Helvetica", fontsize=9, color="#555555"];
+ subgraph cluster_c { label="Browser (React 19 + Bootstrap 5 + custom CSS)"; fontname="Helvetica-Bold"; style="rounded,dashed"; color="#999999";
+  pages [label="Pages\nDashboard · Customers · Add Entry\nReminders · Stock · Trust"]; ctx [label="Context + hooks\nAuth · Toast · useFetch\nuseRecorder · useSpeaker"]; api [label="api/client.js\nfetch + JWT header"]; pages -> ctx -> api; }
+ subgraph cluster_s { label="Server (Node.js + Express 5)"; fontname="Helvetica-Bold"; style="rounded,dashed"; color="#999999";
+  mw [label="Middleware\nHelmet · CORS · Rate limit\nJWT auth · Zod validation · Multer"]; routes [label="Routes\nauth · customers · transactions\ninsights · export · ai"]; svc [label="Services\nledger · dashboard · aging · trustScore\nreminders · stock · summary"]; aisvc [label="AI services\nocr · stt · parser · tts\n(+ rule-based fallback)"]; mw -> routes -> svc; routes -> aisvc; }
+ db [label="MongoDB Atlas\n(mongodb driver)\nusers · customers · transactions\nstock_flags · reminder_log", shape=cylinder, fillcolor="#f2e8d0"];
+ qwen [label="Alibaba Qwen (DashScope)\nVision OCR · Speech-to-text\nText parsing · TTS", fillcolor="#e8f0fe", color="#2b5bb8"];
+ wa [label="WhatsApp (wa.me link)", fillcolor="#e6f4ea", color="#2f6b4f"];
+ api -> mw [label="HTTPS /api (JSON, multipart)"]; svc -> db [label="MongoDB queries"]; aisvc -> qwen [label="server-side API key"]; pages -> wa [label="one-tap reminder", style=dashed]; }

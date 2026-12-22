@@ -1,0 +1,7 @@
+digraph ER { rankdir=LR; bgcolor="white"; node [shape=record, fontname="Helvetica", fontsize=10, style=filled, fillcolor="#fffdf6", color="#7a2a2e"]; edge [fontname="Helvetica", fontsize=9, color="#555555", arrowhead=crow];
+ users [label="{users|id (unique)\lname\lshop_name\lemail UNIQUE\lpassword_hash (bcrypt)\lcreated_at\l}"];
+ customers [label="{customers|id (unique)\luser_id (ref)\lname (UNIQUE per user, case-insensitive)\lphone\lbalance\lcredit_limit (optional, positive)\lcreated_at\l}"];
+ transactions [label="{transactions|id (unique)\luser_id (ref)\lcustomer_id (ref)\ltype credit or payment\lamount positive\litem\lsource photo, voice, manual\lbalance_after\lcreated_at\l}"];
+ stock [label="{stock_flags|id (unique)\luser_id (ref)\litem\lresolved\lflagged_at\l}"];
+ rem [label="{reminder_log|id (unique)\luser_id (ref)\lcustomer_id (ref)\lmessage\lsent_at\l}"];
+ users -> customers [label="1 : N"]; users -> transactions [label="1 : N"]; customers -> transactions [label="1 : N (deleted together)"]; users -> stock [label="1 : N"]; users -> rem [label="1 : N"]; customers -> rem [label="1 : N"]; }
