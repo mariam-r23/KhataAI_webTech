@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { toWav } from '../utils/wav.js';
 /** Microphone recording with MediaRecorder. status: idle | recording | error */ export function useRecorder(
   onFinished
 ) {
@@ -17,11 +18,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
       const rec = new MediaRecorder(stream);
       chunks.current = [];
       rec.ondataavailable = (e) => e.data.size && chunks.current.push(e.data);
-      rec.onstop = () => {
+      rec.onstop = async () => {
         stream.getTracks().forEach((t) => t.stop()); // release the microphone
         const type = rec.mimeType || 'audio/webm';
         const ext = type.includes('mp4') ? 'm4a' : type.includes('ogg') ? 'ogg' : 'webm';
-        callback.current(new File([new Blob(chunks.current, { type })], `recording.${ext}`, { type }));
+        const original = new File([new Blob(chunks.current, { type })], `recording.${ext}`, { type });
+        // If conversion fails, send the original recording.
+        callback.current(await toWav(original).catch(() => original));
       };
       recorder.current = rec;
       rec.start();

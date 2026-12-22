@@ -1,5 +1,5 @@
 import { config } from '../../config.js';
-import { explainAiError, isMock } from './client.js';
+import { explainAiError, isGemini, isMock, llm } from './client.js';
 import { unprocessable } from '../../utils/errors.js';
 const MOCK_PHRASES = [
   'Aslam ko paanch sau ka atta udhaar diya',
@@ -23,6 +23,7 @@ const endpoint = () =>
 /** audio buffer -> transcript string */ export async function transcribe(buffer, mimeType) {
   if (isMock) return { text: MOCK_PHRASES[mockIdx++ % MOCK_PHRASES.length], engine: 'mock' };
   const format = formatOf(mimeType);
+  if (isGemini) return transcribeWithGemini(buffer, format);
   let res;
   try {
     res = await fetch(endpoint(), {
@@ -59,6 +60,32 @@ const endpoint = () =>
   if (!res.ok) throw explainAiError({ status: res.status }, 'Transcription');
   const json = await res.json();
   const text = (json?.output?.text ?? json?.text ?? '').trim();
+  if (!text)
+    throw unprocessable("Couldn't hear anything. Please speak closer to the microphone and try again.");
+  return { text, engine: 'asr' };
+}
+
+/** Gemini takes audio through the OpenAI-compatible chat endpoint. */
+async function transcribeWithGemini(buffer, format) {
+  let res;
+  try {
+    res = await llm.chat.completions.create({
+      model: config.ai.asrModel,
+      temperature: 0,
+      messages: [
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: 'Transcribe this Urdu or English speech in Roman letters. Reply with the transcript only.' },
+            { type: 'input_audio', input_audio: { data: buffer.toString('base64'), format } },
+          ],
+        },
+      ],
+    });
+  } catch (err) {
+    throw explainAiError(err, 'Transcription');
+  }
+  const text = (res.choices[0]?.message?.content ?? '').trim();
   if (!text)
     throw unprocessable("Couldn't hear anything. Please speak closer to the microphone and try again.");
   return { text, engine: 'asr' };

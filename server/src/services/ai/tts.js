@@ -1,12 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import WebSocket from 'ws';
 import { config } from '../../config.js';
-import { isMock } from './client.js';
+import { isGemini, isMock } from './client.js';
 import { AppError, unprocessable } from '../../utils/errors.js';
 /** * Text -> MP3 via CosyVoice over DashScope's WebSocket inference API. * Protocol: run-task -> (task-started) -> continue-task(text) + finish-task -> binary audio frames -> task-finished. * If this fails (or AI is in mock mode) the client falls back to the browser's built-in speechSynthesis. */ export function synthesize(
   text,
   voice = config.ai.ttsVoice
 ) {
+  // Gemini has no DashScope speech socket, so the browser voice is used instead.
+  if (isGemini) throw new AppError(501, 'Using the browser voice.', { fallback: 'browser' });
   if (isMock)
     throw new AppError(501, 'Server-side speech is disabled in demo mode.', { fallback: 'browser' });
   const url =
