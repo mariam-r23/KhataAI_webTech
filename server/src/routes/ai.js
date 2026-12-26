@@ -2,11 +2,13 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { audioUpload, imageUpload } from '../middleware/upload.js';
 import { validate } from '../middleware/validate.js';
-import { badRequest, unprocessable } from '../utils/errors.js';
+import { badRequest } from '../utils/errors.js';
 import { isMock, providerNames } from '../services/ai/client.js';
 import { extractFromPhoto } from '../services/ai/ocr.js';
 import { transcribe } from '../services/ai/stt.js';
 import { parseUtterance } from '../services/ai/parser.js';
+import { guess, romanise, tidy } from '../services/ai/bestGuess.js';
+import { customers } from '../db/index.js';
 import { synthesize } from '../services/ai/tts.js';
 import { readBack } from '../services/speechText.js';
 const router = Router();
@@ -20,17 +22,18 @@ router.post('/voice', audioUpload.single('file'), async (req, res) => {
   if (!req.file) throw badRequest('Attach audio in the "file" field.');
   const mode = z.enum(['urdu', 'english']).safeParse(req.body?.language_mode).data ?? 'urdu';
   const { text, engine: sttEngine } = await transcribe(req.file.buffer, req.file.mimetype);
-  const { transaction, stock_item, engine } = await parseUtterance(text, mode);
-  if (!transaction && !stock_item) {
-    throw unprocessable(
-      `Heard "${text}" but couldn't find an entry in it. Try: "Aslam ko 500 ka udhaar diya".`
-    );
-  }
+  const parsed = await parseUtterance(text, mode);
+  const { stock_item, engine } = parsed;
+  const names = (await customers.find({ user_id: req.user.id }).toArray()).map((c) => c.name);
+  // Never dead-end: if nothing clear was found, offer a partly filled draft to correct.
+  const transaction = tidy(parsed.transaction, names) ?? (stock_item ? null : guess(text, names));
+  const complete = Boolean(transaction?.customer_name && transaction.amount > 0);
   res.json({
-    transcript: text,
+    transcript: romanise(text),
+    needs_check: Boolean(transaction) && !complete,
     transaction,
     stock_item,
-    read_back: transaction ? readBack(transaction) : null,
+    read_back: complete ? readBack(transaction) : null,
     language_mode: mode,
     engine: { stt: sttEngine, parser: engine },
   });

@@ -91,7 +91,7 @@ export default function AddEntryPage() {
     setError('');
     setRows(null);
     try {
-      const { transactions, engine } = await api.aiPhoto(file);
+      const { transactions, engine } = await api.aiPhoto(await shrinkPhoto(file));
       setSample(engine === 'mock');
       setRows(transactions.map(toDraft));
     } catch (err) {
@@ -209,6 +209,22 @@ export default function AddEntryPage() {
   );
 }
 /* ---------------------------------------------------------------- Voice */
+/** Smaller photos upload and read faster, and stay under the server's size limit. */
+async function shrinkPhoto(file) {
+  try {
+    const image = await createImageBitmap(file);
+    const scale = Math.min(1, 1600 / Math.max(image.width, image.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(image.width * scale);
+    canvas.height = Math.round(image.height * scale);
+    canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise((done) => canvas.toBlob(done, 'image/jpeg', 0.85));
+    return new File([blob], 'page.jpg', { type: 'image/jpeg' });
+  } catch {
+    return file;
+  }
+}
+
 function VoiceTab({ names, onSaved }) {
   const toast = useToast();
   const [mode, setMode] = useState('urdu');
@@ -229,6 +245,7 @@ function VoiceTab({ names, onSaved }) {
         draft: r.transaction ? toDraft(r.transaction) : null,
         stock_item: r.stock_item,
         engine: r.engine,
+        needs_check: r.needs_check,
       });
       setAlsoFlag(true);
       if (r.read_back) {
@@ -322,11 +339,14 @@ function VoiceTab({ names, onSaved }) {
               <SpeakControls speaker={speaker} onListen={() => speakBack(result.read_back)} label="Hear it again" />
             </div>
           )}
+          {result.needs_check && (
+            <p className="pill pill--warn">We only caught part of that. Fill in or fix the fields below.</p>
+          )}
           {result.draft ? (
             <>
               {' '}
               <p className="fw-semibold mb-2">
-                Did we get that right? {rs(result.draft.amount)}{' '}
+                Did we get that right? {rs(result.draft.amount || 0)}{' '}
                 {result.draft.type === 'credit' ? 'udhaar to' : 'received from'} {result.draft.customer_name}
               </p>{' '}
               <EntryRow

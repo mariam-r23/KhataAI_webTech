@@ -15,13 +15,15 @@ function normalize(rows) {
       type: r.type === 'payment' ? 'payment' : 'credit',
       item: typeof r.item === 'string' && r.item.trim() ? r.item.trim() : null,
     })) // One unreadable row should not sink the whole page.
-    .filter((r) => r.customer_name && Number.isFinite(r.amount) && r.amount > 0);
+    .map((r) => ({ ...r, amount: r.amount > 0 ? r.amount : '' }))
+    .filter((r) => r.customer_name || r.amount); // half-read rows stay, so the user can fix them
 }
 export async function extractFromPhoto(buffer, mimeType) {
   if (isMock) return { transactions: MOCK_ROWS, engine: 'mock' };
-  const transactions = await tryProviders('photo', async ({ llm, visionModel }) => {
+  const transactions = await tryProviders('photo', async ({ llm, visionModel, extra }) => {
     const res = await llm.chat.completions.create({
       model: visionModel,
+      ...extra,
       temperature: 0.1,
       messages: [
         { role: 'system', content: SYSTEM_PROMPT },

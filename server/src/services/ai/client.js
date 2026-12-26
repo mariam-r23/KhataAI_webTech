@@ -8,7 +8,9 @@ const providers = isMock
   ? []
   : config.ai.providers.map((p) => ({
       ...p,
-      llm: new OpenAI({ apiKey: p.apiKey, baseURL: p.baseUrl, timeout: 20_000, maxRetries: 0 }),
+      // Skip long "thinking": reading a short entry does not need it and it caused timeouts.
+      extra: p.name === 'qwen' ? { enable_thinking: false } : { reasoning_effort: 'low' },
+      llm: new OpenAI({ apiKey: p.apiKey, baseURL: p.baseUrl, timeout: 50_000, maxRetries: 0 }),
     }));
 
 export const providerNames = providers.map((p) => p.name);

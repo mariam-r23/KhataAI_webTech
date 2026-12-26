@@ -49,9 +49,10 @@ async function transcribeWithQwen({ apiKey, baseUrl, asrModel }, buffer, mimeTyp
 }
 
 /** Gemini takes audio through the OpenAI-compatible chat endpoint. */
-async function transcribeWithGemini({ llm, asrModel }, buffer, mimeType) {
+async function transcribeWithGemini({ llm, asrModel, extra }, buffer, mimeType) {
   const res = await llm.chat.completions.create({
     model: asrModel,
+    ...extra,
     temperature: 0,
     messages: [
       {
